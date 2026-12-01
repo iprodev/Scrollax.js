@@ -23,3 +23,7 @@ Scrollax instance methods.
 ## [Events](Events.md)
 
 All events triggered by Scrollax and how to register callbacks to them.
+
+## [Frameworks](Frameworks.md)
+
+Using Scrollax with Vue, React and other single page apps.

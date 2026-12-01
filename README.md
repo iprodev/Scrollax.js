@@ -55,6 +55,8 @@ import Scrollax from 'scrollax';
 new Scrollax().init();
 ```
 
+Using Vue, React or another single page app framework? See [Using Scrollax with frameworks](docs/Frameworks.md).
+
 The jQuery proxy is good when you want to create an instance and forget about it. For anything more complex, like using methods, events, accessing instance properties, ... use the constructor and work with the instance directly.
 
 ## Browser support

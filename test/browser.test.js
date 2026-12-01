@@ -126,16 +126,29 @@ describe('browser', { skip: chromePath ? false : 'Chrome not found, set CHROME_P
 	});
 
 	it('promotes elements to a layer only while they move', async () => {
-		const page = await open(`<div class="p" data-scrollax-parent="true"><div class="e" id="el" data-scrollax="properties: { translateY: '100%', opacity: 1 }"></div></div>
+		const page = await open(`<div class="p" data-scrollax-parent="true"><div class="e" id="el" data-scrollax="properties: { skewY: '10deg', opacity: 1 }">text</div></div>
 			<div style="height:3000px"></div>`);
 		await page.evaluate(() => { new Scrollax().init(); });
-		const willChange = async (y) => {
+		const willChange = () => page.evaluate(() => document.getElementById('el').style.willChange);
+		const scrollTo = async (y) => {
 			await page.evaluate((top) => window.scrollTo(0, top), y);
 			await nextFrames(page);
-			return page.evaluate(() => document.getElementById('el').style.willChange);
 		};
-		assert.equal(await willChange(100), 'transform, opacity');
-		assert.equal(await willChange(2000), '');
+		const idle = () => new Promise((resolve) => setTimeout(resolve, 400));
+
+		await scrollTo(100);
+		assert.equal(await willChange(), 'transform, opacity');
+
+		// Scrolling stopped while the element is still in view: the layer is dropped so text is sharp
+		await idle();
+		assert.equal(await willChange(), '');
+
+		await scrollTo(200);
+		assert.equal(await willChange(), 'transform, opacity');
+
+		// Out of range: no layer at all
+		await scrollTo(2000);
+		assert.equal(await willChange(), '');
 		await page.close();
 	});
 });
