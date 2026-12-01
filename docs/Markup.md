@@ -29,5 +29,5 @@ If you want elements to scroll at a different speed & styles, add the following 
 You can use most of CSS properties & transform functions for PARALLAX ELEMENTS
 
 ```html
-<div data-scrollax-parent="properties: { 'rotateX': '90deg', 'marginTop': '100px' }">
+<div data-scrollax="properties: { 'rotateX': '90deg', 'marginTop': '100px' }">
 ```

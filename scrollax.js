@@ -14,8 +14,9 @@
  *
  *  Licensed under the MIT license.
  *  http://opensource.org/licenses/MIT
- * 
+ *
  */
+/* global define, module, require */
 (function(factory) {
 	'use strict';
 	if (typeof define === 'function' && define.amd) {
@@ -38,6 +39,7 @@
 
 	// Create quick reference variables for speed access to core prototypes.
 	push = ArrayProto.push,
+	slice = ArrayProto.slice,
 	splice = ArrayProto.splice,
 	hasOwnProperty = ObjProto.hasOwnProperty,
 
@@ -49,7 +51,6 @@
 
 	// Global DOM References
 	$win = $(window),
-	$doc = $(document.body),
 
 	// Support indicators
 	transform, gpuAcceleration,
@@ -69,26 +70,28 @@
 		var self      = this;
 		var $frame  = frame && $(frame).eq(0) || $win;
 		var instances = Scrollax.instances;
-		var prevent   = null;
+		var existing  = null;
 
 		frame = $frame[0];
 
-		// Check the contest existance
-		$.each(instances, function(instance, i) {
+		// Send warn message to browser when the Frame is not available
+		if (!frame) {
+			warn('Frame is not available!');
+			return;
+		}
+
+		// Check whether this frame already has an initialized instance
+		$.each(instances, function(i, instance) {
 			if (instance && instance.frame === frame) {
-				prevent = true;
+				existing = instance;
+				return false;
 			}
 		});
 
-		// Send warn message to browser when the Frame is not available or initialized before
-		if (!frame || prevent) {
-			if (prevent) {
-				warn(namespace + ': Scrollax has been initialized for this frame!');
-			}
-			else {
-				warn(namespace + ': Frame is not available!');
-			}
-			return;
+		// Reuse the existing instance instead of binding the frame twice
+		if (existing) {
+			warn('Scrollax has been initialized for this frame!');
+			return existing;
 		}
 
 		// Merge options
@@ -99,12 +102,11 @@
 			parentSelector   = o.parentSelector || '[data-' + lownamespace + '-parent]',
 			elementsSelector = o.elementsSelector || '[data-' + lownamespace + ']',
 			callbacks        = {},
-			tmpArray         = [],
 			resizeID,
 			frameIsWindow = isWindow(frame),
 
 			// Garbage collecting purposes
-			i, l, pi, pl, $freezer, timer, containsPerformanceClass, offset, isHorizontal, parentOffset, pos, parent, parentOptions, ratio, start, end, parallaxElements, parallaxable, el, properties, property, value, transformStyle, numbers;
+			$freezer, timer, containsPerformanceClass, offset, isHorizontal, parentOffset, pos, parent, parentOptions, ratio, start, end, parallaxElements, parallaxable, el, properties, property, value, transformStyle;
 
 		// Expose variables
 		self.frame       = frame;
@@ -120,7 +122,10 @@
 		 * @return {Object}
 		 */
 		function load() {
-			$parents = frameIsWindow ? $doc.find(parentSelector) : $frame.find(parentSelector);
+			// Resolve the body on every load, the script may run before <body> exists
+			var $body = $(document.body);
+
+			$parents = frameIsWindow ? $body.find(parentSelector) : $frame.find(parentSelector);
 			// Reset parents
 			parents.length = 0;
 
@@ -133,7 +138,7 @@
 			scrollHandler();
 
 			if (o.performanceTrick) {
-				$freezer = frameIsWindow ? $doc : $frame;
+				$freezer = frameIsWindow ? $body : $frame;
 			}
 
 			// Trigger :load event
@@ -152,23 +157,23 @@
 		 * @return {Void}
 		 */
 		var parentEachHandler = function (i, element) {
-			var $parent       = $(element),
-				parentOptions = getInlineOptions($(element)),
-				parent = {};
+			var $parent = $(element),
+				parent  = {};
 
-			parent.element          = element,
-			parent.options          = parentOptions,
+			parent.element          = element;
+			// Parent options come from data-scrollax-parent (data-scrollax is kept for backwards compatibility)
+			parent.options          = $.extend({}, getInlineOptions($parent, lownamespace), getInlineOptions($parent, lownamespace + '-parent'));
 			parent.parallaxElements = [];
 
 			$parent.find(elementsSelector).each(function(pI, pElement) {
-				var parallaxElement = getInlineOptions($(pElement));
+				var parallaxElement = getInlineOptions($(pElement), lownamespace);
 				parallaxElement.element = pElement;
 
 				push.call(parent.parallaxElements, parallaxElement);
 			});
 
 			push.call(parents, parent);
-		}
+		};
 
 		/**
 		 * Window resize handler.
@@ -183,7 +188,7 @@
 			resizeID = setTimeout(function () {
 				self.reload();
 			});
-		};
+		}
 
 		/**
 		 * Frame scrolling handler.
@@ -285,7 +290,7 @@
 		 */
 		function styleHandler(element, parallaxable, ratio) {
 			properties     = parallaxable.properties || (isHorizontal ? { 'translateX': '100%' } : { 'translateY': '100%' });
-			transformStyle = "";
+			transformStyle = '';
 
 			for(property in properties) {
 				value = properties[property];
@@ -294,12 +299,8 @@
 					value = value * ratio;
 				}
 				else if (typeof value === 'string') {
-					numbers = value.match(numberRegExp);
-					value   = value;
-
-					for (i = 0, l = numbers.length; i < l; i++) {
-						value = value.replace(numbers[i], parseFloat(numbers[i] * ratio));
-					};
+					// Scale every number in place, e.g. '10px 20px' -> '5px 10px'
+					value = value.replace(numberRegExp, scaleNumber);
 				}
 
 				if ($.inArray(property, transforms) !== -1) {
@@ -312,6 +313,10 @@
 
 			if (transformStyle) {
 				element.style[transform] = gpuAcceleration + transformStyle;
+			}
+
+			function scaleNumber(number) {
+				return parseFloat(number) * ratio;
 			}
 		}
 
@@ -343,16 +348,11 @@
 		 */
 		function trigger(name, arg1) {
 			if (callbacks[name]) {
-				l = callbacks[name].length;
-				// Callbacks will be stored and executed from a temporary array to not
-				// break the execution queue when one of the callbacks unbinds itself.
-				tmpArray.length = 0;
-				for (i = 0; i < l; i++) {
-					push.call(tmpArray, callbacks[name][i]);
-				}
-				// Execute the callbacks
-				for (i = 0; i < l; i++) {
-					tmpArray[i].call(self, name, arg1);
+				// Callbacks are executed from a copy to not break the execution queue
+				// when one of the callbacks unbinds itself or triggers another event.
+				var queue = slice.call(callbacks[name]);
+				for (var i = 0, l = queue.length; i < l; i++) {
+					queue[i].call(self, name, arg1);
 				}
 			}
 		}
@@ -403,7 +403,7 @@
 				}
 			// Callbacks array
 			}
-			else if (typeof(fn) === 'array') {
+			else if (isArray(fn)) {
 				for (var f = 0, fl = fn.length; f < fl; f++) {
 					self.on(name, fn[f]);
 				}
@@ -421,7 +421,7 @@
 		 * @return {Object}
 		 */
 		self.off = function (name, fn) {
-			if (fn instanceof Array) {
+			if (isArray(fn)) {
 				for (var f = 0, fl = fn.length; f < fl; f++) {
 					self.off(name, fn[f]);
 				}
@@ -495,11 +495,17 @@
 			unbind(frame, 'scroll', scrollHandler);
 
 			// Remove this instance from instances
-			$.each(instances, function(instance, i) {
-				if (instance && instance.frame === frame) {
-					splice.call(Scrollax.instances, i, 1);
+			$.each(instances, function(i, instance) {
+				if (instance === self) {
+					splice.call(instances, i, 1);
+					return false;
 				}
 			});
+
+			// Allow the jQuery proxy to initialize this frame again
+			if ($.data(frame, lownamespace) === self) {
+				$.removeData(frame, lownamespace);
+			}
 
 			parents.length = 0;
 			self.initialized = false;
@@ -517,7 +523,7 @@
 		 */
 		self.init = function() {
 			if (self.initialized) {
-				return;
+				return self;
 			}
 
 			// Register callbacks map
@@ -551,11 +557,10 @@
 	 * @return {Void}
 	 */
 	function warn(message) {
+		var console = window.console;
+
 		if (console && console.warn) {
 			console.warn(namespace + ': ' + message);
-		}
-		else {
-			throw (namespace + ': ' + message);
 		}
 	}
 
@@ -593,6 +598,17 @@
 	}
 
 	/**
+	 * Check whether value is an array, including arrays from other frames.
+	 *
+	 * @param {Mixed} value
+	 *
+	 * @return {Boolean}
+	 */
+	function isArray(value) {
+		return ObjProto.toString.call(value) === '[object Array]';
+	}
+
+	/**
 	 * Make sure that number is within the limits.
 	 *
 	 * @param {Number} number
@@ -608,13 +624,190 @@
 	/**
 	 * Get element inline options.
 	 *
+	 * Reads options like `data-scrollax="properties: { 'translateY': '200%' }"`.
+	 * The value is parsed as a plain object literal and never executed as code.
+	 *
 	 * @param {Object}   $element    jQuery object with element.
+	 * @param {String}   name        Data attribute name without the `data-` prefix.
 	 *
 	 * @return {Object}
 	 */
-	function getInlineOptions($element) {
-		var data = $element.data(lownamespace.toLowerCase());
-		return data && eval("({" + data + "})") || {};
+	function getInlineOptions($element, name) {
+		var data = $element.data(name);
+
+		// jQuery already parsed valid JSON
+		if ($.isPlainObject(data)) {
+			return $.extend({}, data);
+		}
+
+		if (typeof data !== 'string' || !/\S/.test(data)) {
+			return {};
+		}
+
+		try {
+			return parseObjectLiteral(/^\s*\{/.test(data) ? data : '{' + data + '}');
+		} catch (error) {
+			warn('Invalid data-' + name + ' options "' + data + '": ' + error.message);
+			return {};
+		}
+	}
+
+	/**
+	 * Parse a JavaScript object literal made of plain values only.
+	 *
+	 * Supports objects, arrays, single or double quoted strings, numbers,
+	 * true, false, null and unquoted keys. Anything else throws a SyntaxError.
+	 *
+	 * @param {String} source
+	 *
+	 * @return {Mixed}
+	 */
+	function parseObjectLiteral(source) {
+		var index = 0,
+			literals = { 'true': true, 'false': false, 'null': null },
+			escapes = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' };
+
+		function fail() {
+			throw new SyntaxError('Unexpected ' + (index < source.length ? '"' + source.charAt(index) + '"' : 'end of input') + ' at position ' + index);
+		}
+
+		function peek() {
+			while (index < source.length && /\s/.test(source.charAt(index))) {
+				index++;
+			}
+			return source.charAt(index);
+		}
+
+		function expect(character) {
+			if (peek() !== character) {
+				fail();
+			}
+			index++;
+		}
+
+		function match(regExp) {
+			var result = regExp.exec(source.slice(index));
+			if (!result) {
+				fail();
+			}
+			index += result[0].length;
+			return result[0];
+		}
+
+		function parseString() {
+			var quote = source.charAt(index++),
+				result = '',
+				character;
+
+			while (index < source.length) {
+				character = source.charAt(index++);
+
+				if (character === quote) {
+					return result;
+				}
+
+				if (character === '\\') {
+					character = source.charAt(index++);
+					if (character === 'u') {
+						result += String.fromCharCode(parseInt(match(/^[0-9a-fA-F]{4}/), 16));
+					}
+					else {
+						result += hasOwnProperty.call(escapes, character) ? escapes[character] : character;
+					}
+				}
+				else {
+					result += character;
+				}
+			}
+
+			fail();
+		}
+
+		function parseNumber() {
+			return parseFloat(match(/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/));
+		}
+
+		function isQuote(character) {
+			return character === '\'' || character === '"';
+		}
+
+		function isNumberStart(character) {
+			return /[\d.+\-]/.test(character);
+		}
+
+		function parseKey() {
+			var character = peek();
+			return isQuote(character) ? parseString() : isNumberStart(character) ? String(parseNumber()) : match(/^[A-Za-z_$][\w$]*/);
+		}
+
+		function parseObject() {
+			var result = {}, key, value;
+
+			expect('{');
+			while (peek() !== '}') {
+				key = parseKey();
+				expect(':');
+				value = parseValue();
+				if (key !== '__proto__') {
+					result[key] = value;
+				}
+				if (peek() !== ',') {
+					break;
+				}
+				index++;
+			}
+			expect('}');
+
+			return result;
+		}
+
+		function parseArray() {
+			var result = [];
+
+			expect('[');
+			while (peek() !== ']') {
+				push.call(result, parseValue());
+				if (peek() !== ',') {
+					break;
+				}
+				index++;
+			}
+			expect(']');
+
+			return result;
+		}
+
+		function parseValue() {
+			var character = peek(), word;
+
+			if (character === '{') {
+				return parseObject();
+			}
+			if (character === '[') {
+				return parseArray();
+			}
+			if (isQuote(character)) {
+				return parseString();
+			}
+			if (isNumberStart(character)) {
+				return parseNumber();
+			}
+
+			word = match(/^[A-Za-z_$][\w$]*/);
+			if (!hasOwnProperty.call(literals, word)) {
+				index -= word.length;
+				fail();
+			}
+
+			return literals[word];
+		}
+
+		var result = parseValue();
+		if (peek()) {
+			fail();
+		}
+
+		return result;
 	}
 
 	/**
@@ -644,7 +837,7 @@
 			&& typeof docWin === 'object'
 			&& docWin == val
 		);
-	};
+	}
 
 	// Returns element's position object relative to document, window, or other elements.
 	(function () {
@@ -713,7 +906,7 @@
 			box.bottom -= relBox.top;
 
 			return box;
-		}
+		};
 	}());
 
 	// Event binding component with support for legacy browsers.
@@ -722,6 +915,7 @@
 		 * Prevets default event action in IE8-.
 		 */
 		function preventDefault() {
+			/* jshint validthis: true */
 			this.returnValue = false;
 		}
 
@@ -729,6 +923,7 @@
 		 * Stops event propagation in IE8-.
 		 */
 		function stopPropagation() {
+			/* jshint validthis: true */
 			this.cancelBubble = true;
 		}
 
@@ -855,7 +1050,7 @@
 		$win.Scrollax(options, callbackMap);
 	};
 
-	var css = '.scrollax-performance, .scrollax-performance *, .scrollax-performance *:before, .scrollax-performance *:after { pointer-events: none !important; -webkit-animation-play-state: paused !important; animation-play-state: paused !important; };',
+	var css = '.scrollax-performance, .scrollax-performance *, .scrollax-performance *:before, .scrollax-performance *:after { pointer-events: none !important; -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }',
 		head = document.head || document.getElementsByTagName('head')[0],
 		style = document.createElement('style');
 
