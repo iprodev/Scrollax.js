@@ -1,0 +1,119 @@
+name: Release
+
+# Two ways to release:
+#  1. Actions > Release > Run workflow, pick patch / minor / major.
+#     The version is bumped, committed, tagged and published.
+#  2. Push a version tag like 2.0.1 that matches package.json.
+#
+# npm publishing uses Trusted Publishing (no token needed): on npmjs.com open
+# the scrollax package > Settings > Trusted Publisher > GitHub Actions and enter
+# owner "iprodev", repository "Scrollax.js" and workflow "release.yml".
+# An NPM_TOKEN repository secret is used instead when it exists.
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      # Trusted Publishing needs npm 11.5.1 or newer
+      - run: npm install -g npm@latest
+
+      - run: npm ci
+
+      - name: Configure git
+        run: |
+          git config user.name "iprodev"
+          git config user.email "chavroka@gmail.com"
+
+      - name: Test
+        run: npm test
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Bump, commit and tag
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npx grunt release:${{ inputs.bump }}
+          VERSION=$(node -p "require('./package.json').version")
+          git commit -am "Release $VERSION"
+          git tag "$VERSION"
+          git push origin HEAD:${{ github.ref_name }} "refs/tags/$VERSION"
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" != "$VERSION" ]; then
+            echo "::error::Tag ${{ github.ref_name }} does not match package.json version $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Update the demo site (gh-pages)
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          git worktree add --detach "$RUNNER_TEMP/gh-pages" origin/gh-pages
+          cp scrollax.js scrollax.min.js "$RUNNER_TEMP/gh-pages/lib/"
+          cd "$RUNNER_TEMP/gh-pages"
+          if git diff --quiet; then
+            echo "gh-pages already has $VERSION"
+          else
+            git commit -am "Update Scrollax.js to $VERSION"
+            git push origin HEAD:gh-pages
+          fi
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists"
+          else
+            gh release create "$VERSION" scrollax.js scrollax.min.js --title "$VERSION" --notes-file <(node -e "
+              const log = require('fs').readFileSync('CHANGELOG.md', 'utf8');
+              const part = log.split(/^## /m).find((s) => s.startsWith('$VERSION'));
+              process.stdout.write(part ? part.slice(part.indexOf('\n') + 1).trim() : 'Release $VERSION');
+            ")
+          fi
+
+      - name: Publish to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VERSION=${{ steps.version.outputs.version }}
+          if npm view "scrollax@$VERSION" version > /dev/null 2>&1; then
+            echo "scrollax@$VERSION is already on npm"
+            exit 0
+          fi
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
+          fi
+          npm publish --provenance --access public

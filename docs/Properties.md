@@ -28,9 +28,9 @@ Object with all options used by the current Scrollax object. This is essentially
 
 ### scrollax.frame
 
-Type: `Node`
+Type: `Mixed`
 
-FRAME element DOM node.
+FRAME element DOM node, or `window`.
 
 ---
 
@@ -43,10 +43,27 @@ Array of parent objects. Structure:
 ```js
 [
 	{
-		element: DOMNode,    // Parent element DOM node.
-		options: {},         // Parent inline options.
-		parallaxElements: [] // Parallax elements exists in parent.
+		element: DOMNode,     // Parent element DOM node.
+		options: {},          // Parent inline options.
+		parallaxElements: [], // Inline options of the parallax elements, each with an `element` property.
+		ratio: 0              // Current parallax ratio, from -1 to 1.
 	},
 	...
 ]
 ```
+
+---
+
+### Scrollax.version
+
+Type: `String`
+
+Version of the library.
+
+---
+
+### Scrollax.instances
+
+Type: `Array`
+
+All initialized instances.

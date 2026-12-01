@@ -23,12 +23,9 @@ Now you can use all methods directly on this instance.
 ```js
 scrollax.reload();   // Reload Scrollax
 ```
-A common usecase is wanting scrollax to be reloaded when the user resizes the browser. The following accomplishes that
-```
-  $(window).resize(function(e) {
-        $frame.Scrollax('reload');
-  });
-```
+Scrollax already reloads by itself when the window is resized. Call `.reload()` when the content of the FRAME changes.
+
+`Scrollax` can also be called without `new`, and works without jQuery.
 
 ---
 
@@ -36,13 +33,16 @@ A common usecase is wanting scrollax to be reloaded when the user resizes the br
 
 Type: `Mixed`
 
-Argument can be a selector, DOM element, or jQuery object containing an element. Examples:
+Argument can be omitted for the window, or be a selector, DOM element, or jQuery object containing an element. Examples:
 
 ```js
+var scrollax = new Scrollax();                                 // window
 var scrollax = new Scrollax('#frame');                         // selector
 var scrollax = new Scrollax(document.getElementById('frame')); // DOM element
 var scrollax = new Scrollax(jQuery('#frame'));                 // jQuery object
 ```
+
+When the frame can not be found, a warning is logged and the returned instance does nothing.
 
 ---
 
@@ -82,9 +82,17 @@ To see all available Scrollax events, head over to [Events documentation](Events
 
 ## Calling via jQuery proxy
 
+The proxy is registered when jQuery is loaded before Scrollax. If jQuery is loaded later, register it yourself:
+
+```js
+Scrollax.useJQuery(jQuery);
+```
+
 ```js
 $('#frame').Scrollax( [ options [, callbackMap ] ] );
 ```
+
+Calling it again on the same element updates the options of the existing instance.
 
 ---
 

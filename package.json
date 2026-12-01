@@ -1,11 +1,18 @@
 {
   "name": "scrollax",
-  "version": "1.0.0",
-  "description": "Smart, Super smooth, cross-browser, and easy-to-use parallax scrolling effect plugin you have ever seen!",
-  "main": "scrollax.min.js",
+  "version": "2.0.0",
+  "description": "Smart, super smooth, dependency-free parallax scrolling with an optional jQuery plugin.",
+  "main": "scrollax.js",
+  "unpkg": "scrollax.min.js",
+  "jsdelivr": "scrollax.min.js",
+  "files": [
+    "scrollax.js",
+    "scrollax.min.js",
+    "docs"
+  ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/iprodev/Scrollax.js.git"
+    "url": "git+https://github.com/iprodev/Scrollax.js.git"
   },
   "keywords": [
     "scrolling",
@@ -13,12 +20,32 @@
     "scroll",
     "effect",
     "animation",
-    "easy"
+    "easy",
+    "jquery-plugin",
+    "vanilla"
   ],
+  "author": "iProDev <chavroka@gmail.com> (https://iprodev.com)",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/iprodev/Scrollax.js/issues"
+  },
+  "homepage": "https://iprodev.github.io/Scrollax.js",
+  "peerDependencies": {
+    "jquery": ">=1.7"
+  },
+  "peerDependenciesMeta": {
+    "jquery": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "grunt": "^1.6.1",
     "grunt-contrib-jshint": "^3.2.0",
-    "grunt-contrib-uglify": "^5.2.2"
+    "grunt-contrib-uglify": "^5.2.2",
+    "jquery": "^3.8.0",
+    "jquery4": "npm:jquery@^4.1.0",
+    "jsdom": "^31.0.1",
+    "puppeteer-core": "^25.19.0"
   },
   "overrides": {
     "jshint": {
@@ -26,18 +53,9 @@
       "minimatch": "^3.1.5"
     }
   },
-  "author": "iProDev <chavroka@gmail.com> (http://iprodev.com)",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/iprodev/Scrollax.js/issues"
-  },
-  "homepage": "https://iprodev.github.io/Scrollax.js",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
     "lint": "grunt jshint",
     "build": "grunt",
-    "test": "grunt jshint"
+    "test": "grunt && node --test \"test/*.test.js\""
   }
 }

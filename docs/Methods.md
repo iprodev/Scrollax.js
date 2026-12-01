@@ -30,7 +30,7 @@ The purpose of this is to give you time to register callbacks with `.on()` and `
 
 ### #destroy()
 
-Resets positions, and unbinds all event listeners. When called via `.Scrollax()` proxy, you can also use an alias:
+Restores the original styles of the parallax elements, and unbinds all event listeners. When called via `.Scrollax()` proxy, you can also use an alias:
 
 ```js
 $('#frame').Scrollax(false); // does the same thing
@@ -55,14 +55,7 @@ scrollax.set('offset', 50); // Updates one property in options object
 scrollax.set({ offset: 50, horizontal: true }); // Extends current options object
 ```
 
-Not all options can be updated. This is the list of those that can:
-
-- horizontal
-- parentSelector
-- elementsSelector
-- performanceTrick
-
-You can however update any option, and than do `scrollax.destroy().init()` to re-initiate Scrollax object, thus rebinding all event listeners, rebuilding pages, ...
+All options can be updated, Scrollax reloads right away when it is initialized.
 
 ---
 
@@ -102,7 +95,7 @@ scrollax.on({
 
 ### #one(eventName, callback)
 
-Same as `.on()` method, but registered callbacks will be executed only once, and will be unbind afterwards.
+Same as `.on()` method, also with a callback map, but registered callbacks will be executed only once, and will be unbind afterwards.
 
 - **eventName** `Mixed` Name of the event, or callback map object.
 - **callback** `Mixed` Callback function, or an array with callback functions.
@@ -113,7 +106,7 @@ Same as `.on()` method, but registered callbacks will be executed only once, and
 
 Removes one, multiple, or all callbacks from one of the Scrollax events.
 
-- **eventName** `String` Name of the event.
+- **[eventName]** `Mixed` Name of the event, or callback map object. Omit to remove every callback of every event.
 - **[callback]** `Mixed` Callback function, or an array with callback functions to be removed. Omit to remove all callbacks.
 
 Examples:
@@ -130,13 +123,16 @@ scrollax.off('load scroll', [ fn1, fn2 ]);
 
 // Removes all callbacks from load event
 scrollax.off('load');
+
+// Removes every callback
+scrollax.off();
 ```
 
 ---
 
 ### #scroll()
 
-Reset the FRAME scrolling position.
+Updates the parallax styles for the current scroll position right away. Scroll events are handled automatically, once per animation frame.
 
 ---
 
@@ -144,6 +140,6 @@ Reset the FRAME scrolling position.
 
 Returns an index of a parent in parents list, or -1 when not found.
 
-- **parent** Can be DOM node of a parent element, or index in case of checks.
+- **parent** Can be DOM node of a parent element, a jQuery object, a selector, or index in case of checks.
 
 When you pass an integer to the **parent** argument, the function will just check whether it is a valid index (fits between 0 and scrollax.parents.length - 1), and return the very same number, or -1 when invalid.

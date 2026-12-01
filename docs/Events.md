@@ -29,7 +29,7 @@ frame.init();
 Events via `jQuery.fn.scrollax`:
 
 ```js
-$('#frame').scrollax('on', 'load scroll', fn);
+$('#frame').Scrollax('on', 'load scroll', fn);
 ```
 
 More usage examples can be found in the [on, one, and off methods documentation](Methods.md).
@@ -57,7 +57,7 @@ scrollax.on('load', function (eventName) {
 
 ## Events
 
-### initialize
+### initialized
 
 Event triggered when Scrollax has been initiated.
 
@@ -75,25 +75,18 @@ Callback arguments:
 
 1. **eventName** `String` Event name.
 
-**NOTE**: The  `scrollax.pos` or `this.parents` array in this event containing the parents list as it is after the reload. The parents list than looks like this:
-
-```js
-[{
-	element: Node,
-	options: {},
-	parallaxElements: []
-}]
-```
+**NOTE**: The `this.parents` array in this event contains the parents list as it is after the reload. See [Properties](Properties.md) for its structure.
 
 ---
 
 ### scroll
 
-Event triggered when frame has been scrolled.
+Event triggered after the parallax styles have been updated, once per animation frame while the frame scrolls.
 
 Callback arguments:
 
 1. **eventName** `String` Event name.
+2. **view** `Object` Visible area and scroll position of the frame: `{ width, height, left, top }`.
 
 ---
 
