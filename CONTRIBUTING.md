@@ -21,7 +21,7 @@ Contributions are welcome! But please, follow these few simple rules:
 
 ---
 
-**Code has to pass JSHint** with options defined in the `.jshintrc` file. You can use `grunt jshint` task to lint
+**Code has to pass JSHint** with options defined in the `.jshintrc` file. You can run `npm install` and then `npm test` (or the `grunt jshint` task) to lint
 manually, or again, there are amazing plugins for a lot of popular editors consuming this file and linting as you code:
 
 - [Sublim Text 2](https://github.com/SublimeLinter/SublimeLinter)
