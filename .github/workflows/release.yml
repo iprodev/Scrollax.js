@@ -3,6 +3,7 @@ name: Release
 # Two ways to release:
 #  1. Actions > Release > Run workflow, pick patch / minor / major.
 #     The version is bumped, committed, tagged and published.
+#     "current" publishes the version that is already in package.json.
 #  2. Push a version tag like 2.0.1 that matches package.json.
 #
 # npm publishing uses Trusted Publishing (no token needed): on npmjs.com open
@@ -16,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Version bump
+        description: Version bump ("current" releases the version in package.json)
         type: choice
-        options: [patch, minor, major]
+        options: [patch, minor, major, current]
         default: patch
 
 permissions:
@@ -60,11 +61,19 @@ jobs:
       - name: Bump, commit and tag
         if: github.event_name == 'workflow_dispatch'
         run: |
-          npx grunt release:${{ inputs.bump }}
+          if [ "${{ inputs.bump }}" != "current" ]; then
+            npx grunt release:${{ inputs.bump }}
+            VERSION=$(node -p "require('./package.json').version")
+            git commit -am "Release $VERSION"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
           VERSION=$(node -p "require('./package.json').version")
-          git commit -am "Release $VERSION"
-          git tag "$VERSION"
-          git push origin HEAD:${{ github.ref_name }} "refs/tags/$VERSION"
+          if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
+            echo "Tag $VERSION already exists"
+          else
+            git tag -a "$VERSION" -m "$VERSION"
+            git push origin "refs/tags/$VERSION"
+          fi
 
       - name: Read version
         id: version
