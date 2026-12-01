@@ -1,8 +1,4 @@
 {
-	"predef" : [
-		"jQuery"
-	],
-
 	"eqeqeq": true,
 	"immed": true,
 	"noempty": true,
